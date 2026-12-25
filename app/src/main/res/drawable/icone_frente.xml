@@ -1,0 +1,14 @@
+<!-- Uma safira lapidada, vista de lado. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#1E88D8" android:pathData="M40,34 L46,47 L29,47 Z" />
+    <path android:fillColor="#5CC8FF" android:pathData="M40,34 L54,34 L46,47 Z" />
+    <path android:fillColor="#1EB4FF" android:pathData="M54,34 L62,47 L46,47 Z" />
+    <path android:fillColor="#93DFFF" android:pathData="M54,34 L68,34 L62,47 Z" />
+    <path android:fillColor="#1B7CCB" android:pathData="M68,34 L79,47 L62,47 Z" />
+    <path android:fillColor="#1670BD" android:pathData="M29,47 L46,47 L54,77 Z" />
+    <path android:fillColor="#2AA6F5" android:pathData="M46,47 L62,47 L54,77 Z" />
+    <path android:fillColor="#0E579A" android:pathData="M62,47 L79,47 L54,77 Z" />
+    <path android:strokeColor="#05090E" android:strokeWidth="1.1" android:strokeLineJoin="round"
+        android:pathData="M29,47 L79,47 M40,34 L46,47 L54,77 L62,47 L68,34 M46,47 L54,34 L62,47" />
+</vector>

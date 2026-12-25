@@ -1,0 +1,18 @@
+# Arquivos da compilacao
+.gradle/
+.kotlin/
+build/
+local.properties
+
+# O unico APK que vai para o repositorio e o pronto para instalar
+*.apk
+!apk/Safira.apk
+
+# Imagens de referencia: sao de outras pessoas, ficam so neste computador
+referencias/
+
+# Chaves e senhas nunca vao para o repositorio
+*.jks
+*.keystore
+*.p12
+.env

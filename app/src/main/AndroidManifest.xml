@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Ouvir "Safira" -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Descobrir a cidade da previsao do tempo -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Reprogramar alarmes depois de reiniciar o tablet -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <application
+        android:name=".SafiraApp"
+        android:allowBackup="false"
+        android:icon="@mipmap/icone"
+        android:label="Safira"
+        android:largeHeap="true"
+        android:supportsRtl="false"
+        android:theme="@style/Safira"
+        android:usesCleartextTraffic="false">
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="sensorLandscape"
+            android:windowSoftInputMode="adjustPan|stateHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Da acesso a musica que esta tocando (titulo, capa e controles).
+             O texto das notificacoes nao e lido nem guardado. -->
+        <service
+            android:name=".musica.AcessoMusica"
+            android:exported="true"
+            android:label="Safira: música tocando"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <receiver android:name=".cerebro.AvisoReceiver" android:exported="false" />
+        <receiver android:name=".cerebro.LigouReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
