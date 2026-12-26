@@ -172,6 +172,8 @@ class Ouvido(private val ctx: Context, private val ao: Eventos) {
             ruido = ruido.coerceIn(4f, 2500f)
             // Quem fala de longe chega so um pouco acima do ruido.
             val temSom = volume > ruido * 1.6f + 4f
+            // Para ouvir o nome basta passar um pouquinho do ruido: na duvida, o reconhecedor decide.
+            val talvezVoz = volume > ruido * 1.25f + 2f
             // Voz forte de repente: refaz o comeco dela com o ganho novo, senao o "S" de Safira sai estourado.
             val forte = ganho.acertar(cru, ruido)
             if (forte) { antes.clear(); crus.forEach { antes.addLast(ganho.aplicar(it)) } }
@@ -191,7 +193,7 @@ class Ouvido(private val ctx: Context, private val ao: Eventos) {
 
             // Com musica tocando no tablet a voz fica misturada a ela: escuta sem parar.
             if (quadros++ % 10 == 0) comMusica = som.isMusicActive
-            if (temSom || comMusica) {
+            if (talvezVoz || comMusica) {
                 // Comecou um som: entrega tambem o que veio um pouco antes dele.
                 if (sobra == 0) { duracao = 0; analisarAntes(3) }
                 sobra = 8
@@ -355,7 +357,7 @@ class Ouvido(private val ctx: Context, private val ao: Eventos) {
 
     /**
      * Aumenta a voz que chega baixa, de quem fala de longe, ate o volume que o reconhecedor espera.
-     * Quanto mais silencioso o lugar, maior o aumento. Quando alguem fala perto, ele cai na hora e fica firme
+     * Quanto mais silencioso o lugar, maior o aumento; com musica ou barulho, pelo menos 3 vezes. Quando alguem fala perto, ele cai na hora e fica firme
      * ate a fala acabar: subindo e descendo no meio dela, as silabas saem tortas e o reconhecedor erra.
      */
     private class Ganho {
@@ -366,12 +368,12 @@ class Ouvido(private val ctx: Context, private val ao: Eventos) {
         /** Escolhe o ganho deste quadro. Devolve true se a voz veio muito mais forte do que ele esperava. */
         fun acertar(q: ShortArray, ruido: Float): Boolean {
             val pico = q.maxOf { abs(it.toInt()) }.coerceAtLeast(1)
-            val alvo = min((800f / ruido).coerceIn(1f, 80f), 20000f / pico)
+            val alvo = min((800f / ruido).coerceIn(3f, 80f), 20000f / pico)
             antigo = atual
             when {
                 alvo < atual -> { atual = alvo; firme = 12 }
                 firme > 0 -> if (pico * atual > 6000f) firme = 12 else firme--
-                else -> atual += (alvo - atual) * 0.15f
+                else -> atual += (alvo - atual) * 0.3f
             }
             if (atual >= antigo * 0.5f) return false
             antigo = atual

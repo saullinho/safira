@@ -26,6 +26,7 @@ import br.com.safira.dados.Previsao
 import br.com.safira.dados.Rede
 import br.com.safira.musica.Musica
 import br.com.safira.ui.BarraView
+import br.com.safira.ui.CartaoMusicaView
 import br.com.safira.ui.Carrossel
 import br.com.safira.ui.PainelAjustes
 import br.com.safira.ui.PainelAviso
@@ -44,6 +45,7 @@ class MainActivity : Activity() {
     private lateinit var clima: TelaClima
     private lateinit var fotos: TelaFotos
     private lateinit var telas: Carrossel
+    private lateinit var cartao: CartaoMusicaView
     private lateinit var barra: BarraView
     private lateinit var ajustes: PainelAjustes
     private lateinit var aviso: PainelAviso
@@ -74,22 +76,24 @@ class MainActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (android.os.Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
 
-        relogio = TelaRelogio(this) { acaoMusica(it) }
+        relogio = TelaRelogio(this)
         clima = TelaClima(this)
         fotos = TelaFotos(this)
         telas = Carrossel(this, listOf(relogio, clima, fotos), { trocouTela(it) }, { safira.tocarNaTela(); barra.aparecer() }, { passar(it) })
+        cartao = CartaoMusicaView(this) { acaoMusica(it) }
         barra = BarraView(this) { acaoBarra(it) }
         voz = PainelVoz(this)
         val clipeFalhou = { voz.abrir(); voz.responder("Não consegui tocar o clipe. Confira a internet do tablet."); h.postDelayed({ voz.fechar() }, 5000); Unit }
         video = PainelVideo(this, { proximaTroca() }, clipeFalhou)
         aviso = PainelAviso(this) { pararAviso() }
         ajustes = PainelAjustes(this)
-        musica = Musica(this, { f -> relogio.musica(f) }, clipeFalhou)
+        musica = Musica(this, { f -> cartao.musica(f) }, clipeFalhou)
         safira = Safira(this)
 
         setContentView(FrameLayout(this).apply {
             val altura = (96 * escala).toInt()
             addView(telas, MATCH_PARENT, MATCH_PARENT)
+            addView(cartao, FrameLayout.LayoutParams((500 * escala).toInt(), (74 * escala).toInt(), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = (12 * escala).toInt() })
             addView(barra, FrameLayout.LayoutParams(MATCH_PARENT, altura, Gravity.BOTTOM))
             addView(video, MATCH_PARENT, MATCH_PARENT)
             addView(ajustes, MATCH_PARENT, MATCH_PARENT)
@@ -133,6 +137,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         naFrente = true
+        cartao.ligar(true)
         telaCheia()
         musica.ligar()
         if (Ajustes.escuta) safira.ligar()
@@ -146,7 +151,7 @@ class MainActivity : Activity() {
         h.removeCallbacks(minuto)
         // Fora da tela nada escuta nem anima: o tablet fica livre para o outro app.
         safira.desligar()
-        relogio.ligar(false); clima.ligar(false); fotos.ligar(false)
+        relogio.ligar(false); clima.ligar(false); fotos.ligar(false); cartao.ligar(false)
         video.pausar()
         super.onPause()
     }
@@ -244,7 +249,7 @@ class MainActivity : Activity() {
 
     fun aplicarTema() {
         Tema.recalcular()
-        relogio.tema(); clima.tema(); voz.tema(); barra.invalidate(); aviso.invalidate()
+        relogio.tema(); clima.tema(); cartao.invalidate(); voz.tema(); barra.invalidate(); aviso.invalidate()
         if (ajustes.aberto) ajustes.montar()
     }
 
@@ -266,7 +271,6 @@ class MainActivity : Activity() {
         if (p == null) return
         previsao = p
         clima.previsao = p
-        relogio.previsao(p)
         fotos.previsao(p)
     }
 

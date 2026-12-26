@@ -18,7 +18,7 @@ import br.com.safira.dados.Fotos
 import br.com.safira.dados.Previsao
 import kotlin.math.max
 
-/** Tela 3: fotos de paisagens e animais com hora, data e tempo no canto, como no Echo Show. */
+/** Tela 3: fotos de paisagens e animais. A hora, a data e o tempo trocam de lado a cada foto. */
 class TelaFotos(ctx: Context) : FrameLayout(ctx) {
     private val fotos = Fotos(ctx)
     private val imagem = Imagem(ctx)
@@ -48,8 +48,7 @@ class TelaFotos(ctx: Context) : FrameLayout(ctx) {
         if (g == null) { querTrocar = true; preparar(); return }
         guardada = null
         imagem.mostrar(g.first)
-        frente.credito = g.second.credito
-        frente.invalidate()
+        frente.trocar(g.second.credito)
         preparar()
     }
 
@@ -98,7 +97,8 @@ class TelaFotos(ctx: Context) : FrameLayout(ctx) {
 
     private class Frente(ctx: Context) : Quadro(ctx) {
         var previsao: Previsao? = null
-        var credito = ""
+        private var credito = ""
+        private var naDireita = true
         private var ligada = false
         private val sombra = Paint()
         private val tique = object : Runnable {
@@ -106,6 +106,16 @@ class TelaFotos(ctx: Context) : FrameLayout(ctx) {
         }
 
         fun ligar(sim: Boolean) { ligada = sim; removeCallbacks(tique); if (sim) tique.run() }
+
+        /** Some, muda de lado e volta junto com a foto nova. */
+        fun trocar(novo: String) {
+            Animar.mover(this, 350).alpha(0f).withEndAction {
+                credito = novo
+                naDireita = !naDireita
+                invalidate()
+                Animar.mover(this, 450).alpha(1f)
+            }
+        }
 
         override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
             super.onSizeChanged(w, h, ow, oh)
@@ -115,13 +125,19 @@ class TelaFotos(ctx: Context) : FrameLayout(ctx) {
         override fun onDraw(c: Canvas) {
             c.drawRect(0f, height * 0.42f, width.toFloat(), height.toFloat(), sombra)
             val branco = 0xFFFFFFFF.toInt()
+            val lado = if (naDireita) Paint.Align.RIGHT else Paint.Align.LEFT
+            val outro = if (naDireita) Paint.Align.LEFT else Paint.Align.RIGHT
+            val fim = width / e
+            fun x(margem: Float) = if (naDireita) fim - margem else margem
             previsao?.let {
-                Icones.clima(c, it.codigo, it.deDia, 74 * e, 452 * e, 28 * e, branco, 0xFFFFD25E.toInt(), 0xFF9BD4FF.toInt())
-                c.escrever("${it.agora}°", 116f, 466f, 42f, branco, sombra = true)
+                val larg = c.escrever("${it.agora}°", if (naDireita) fim - 48 else 116f, 466f, 42f, branco, alinhar = lado, sombra = true)
+                val icone = if (naDireita) fim - 48 - larg - 42 else 74f
+                Icones.clima(c, it.codigo, it.deDia, icone * e, 452 * e, 28 * e, branco, 0xFFFFD25E.toInt(), 0xFF9BD4FF.toInt())
             }
-            c.escrever(Datas.media(), 48f, 526f, 25f, branco, Tema.negrito, sombra = true)
-            c.escrever(Datas.hora(), 40f, 652f, 138f, branco, Tema.fina, sombra = true)
-            c.escrever(credito, width / e - 210, 752f, 15f, 0xCCFFFFFF.toInt(), alinhar = Paint.Align.RIGHT, ate = 700f, sombra = true)
+            c.escrever(Datas.media(), x(48f), 526f, 25f, branco, Tema.negrito, lado, sombra = true)
+            c.escrever(Datas.hora(), x(40f), 652f, 138f, branco, Tema.fina, lado, sombra = true)
+            // O credito fica do outro lado, acima do cartao da musica e dos botoes.
+            c.escrever(credito, if (naDireita) 48f else fim - 48, 690f, 15f, 0xCCFFFFFF.toInt(), alinhar = outro, ate = 700f, sombra = true)
         }
     }
 }

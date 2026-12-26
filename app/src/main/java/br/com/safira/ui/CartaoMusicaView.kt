@@ -17,7 +17,7 @@ import br.com.safira.Tema
 import br.com.safira.musica.Faixa
 import kotlin.math.max
 
-/** Cartao pequeno do Spotify no rodape do relogio: capa, titulo, artista, progresso e botoes. Mede 500x74. */
+/** Cartao pequeno da musica, no rodape de todas as telas: capa, titulo, artista, progresso e botoes. Mede 500x74. */
 class CartaoMusicaView(ctx: Context, private val acao: (String) -> Unit) : Quadro(ctx) {
     private var faixa: Faixa? = null
     private var capa: Bitmap? = null
@@ -32,7 +32,31 @@ class CartaoMusicaView(ctx: Context, private val acao: (String) -> Unit) : Quadr
         override fun run() { invalidate(); if (ligado && faixa?.tocando == true) h.postDelayed(this, 1000) }
     }
 
-    fun mostrar(f: Faixa?) {
+    private var aberto = false
+    private val guardar = Runnable { abrir(false) }
+
+    init { alpha = 0f; visibility = INVISIBLE }
+
+    /** Aparece quando a musica toca e se recolhe 5 segundos depois que ela para. */
+    fun musica(f: Faixa?) {
+        if (f != null) mostrar(f)
+        removeCallbacks(guardar)
+        if (f != null && f.tocando) abrir(true)
+        else if (f == null) abrir(false)
+        else if (aberto) postDelayed(guardar, 5000)
+    }
+
+    private fun abrir(sim: Boolean) {
+        if (sim == aberto) return
+        aberto = sim
+        if (sim) {
+            visibility = VISIBLE
+            translationY = 40 * e
+            Animar.mover(this, 420).alpha(1f).translationY(0f)
+        } else Animar.mover(this, 300).alpha(0f).translationY(40 * e).withEndAction { if (!aberto) visibility = INVISIBLE }
+    }
+
+    private fun mostrar(f: Faixa?) {
         faixa = f
         if (f?.capa !== capa) {
             capa = f?.capa

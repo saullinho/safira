@@ -62,14 +62,11 @@ class TelaClima(ctx: Context) : Quadro(ctx) {
         }
         c.escrever(p.lugar.nome + if (p.lugar.estado.isNotEmpty()) ", ${p.lugar.estado}" else "", 46f, 108f, 23f, suave)
 
-        // Maxima | minima, como na referencia
-        val h = p.dias.firstOrNull()
+        // A temperatura de agora em destaque; a maxima e a minima do dia, pequenas
         val meio = width / e / 2
-        c.escrever("${h?.max ?: p.agora}°", meio - 44, 372f, 190f, branco, Tema.negrito, Paint.Align.RIGHT)
-        pincel.color = 0x99FFFFFF.toInt()
-        c.drawRect((meio - 1.5f) * e, 232 * e, (meio + 1.5f) * e, 382 * e, pincel)
-        c.escrever("${h?.min ?: p.agora}°", meio + 40, 372f, 190f, branco, Tema.fina)
-        c.escrever("agora ${p.agora}° · ${Clima.descricao(p.codigo)} · sensação ${p.sensacao}° · umidade ${p.umidade}% · vento ${p.vento} km/h", meio, 444f, 23f, suave, alinhar = Paint.Align.CENTER, ate = 1190f)
+        c.escrever("${p.agora}°", meio, 340f, 250f, branco, Tema.negrito, Paint.Align.CENTER)
+        p.dias.firstOrNull()?.let { c.escrever("máx ${it.max}°   mín ${it.min}°", meio, 396f, 30f, branco, alinhar = Paint.Align.CENTER) }
+        c.escrever("${Clima.descricao(p.codigo)} · sensação ${p.sensacao}° · umidade ${p.umidade}% · vento ${p.vento} km/h", meio, 446f, 23f, suave, alinhar = Paint.Align.CENTER, ate = 1190f)
 
         // Proximos dias
         r.set(46 * e, 486 * e, width - 46 * e, 668 * e)
