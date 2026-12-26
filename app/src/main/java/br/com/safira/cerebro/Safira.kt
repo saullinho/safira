@@ -481,6 +481,7 @@ class Safira(private val a: MainActivity) : Ouvido.Eventos {
     private fun wikipedia(texto: String, senao: String) {
         // Pergunta sobre ela mesma: a Wikipedia responderia outra coisa.
         if (Regex("\\b(voce|te|teu|tua)\\b").containsMatchIn(Interprete.simples(texto))) return responder("Essa eu ainda não sei responder.")
+        if (Saber.incompleta(texto)) return naoEntendeu()
         fora({ Saber.wikipedia(texto) ?: "" }) {
             // Sem resposta para um nome que pode ter saido torto ("rui santos dom"): pede para repetir.
             if (!it.isNullOrEmpty()) responder("$it (Wikipédia)", it) else if (emDuvida) naoEntendeu() else responder(senao)

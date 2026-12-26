@@ -8,7 +8,7 @@ import org.json.JSONObject
 object Saber {
     private val COMECO = Regex(
         "^(me (diga|fale|conte|explique)|voce sabe|sabe|pesquise?|procure?|o que (e|sao|foi|significa)|que e|" +
-            "quem (e|foi|era|sao|foram)|qual (e|foi|era)?|quais (sao|foram)|quem|quando|onde (fica|e)?|quant[oa]s?|fale|sobre|a respeito de|o|a|os|as|um|uma)\\s+"
+            "quem (e|foi|era|sao|foram)|qual( (e|foi|era))?|quais( (sao|foram))?|quem|quando|onde( (fica|e))?|quant[oa]s?|fale|sobre|a respeito de|o|a|os|as|um|uma)\\s+"
     )
     private val VAZIAS = ("quem que qual quais quando onde como quanto quantos quantas e foi era sao foram tem ha fica se o a os as um uma de do da dos das " +
         "no na nos nas em ao por para com sobre me mais significa existe").split(' ').toSet()
@@ -23,18 +23,26 @@ object Saber {
         }
     }
 
+    /** O fim da pergunta com os acentos dela: sem eles, "capital da franca" acha a cidade de Franca, em Sao Paulo. */
+    fun comAcentos(fim: String, pergunta: String): String {
+        val palavras = pergunta.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim().split(' ')
+        return palavras.takeLast(fim.split(' ').size).joinToString(" ").takeIf { Interprete.simples(it) == fim } ?: fim
+    }
+
     class Artigo(val titulo: String, val texto: String)
 
     /** Introducao dos artigos com o titulo parecido com [assunto] (rapido, e aceita erros de escrita), ou dos que falam dele. */
-    private fun artigos(assunto: String, peloTitulo: Boolean = true): List<Artigo> {
+    private fun artigos(assunto: String, peloTitulo: Boolean = true, quantos: Int = 3): List<Artigo> {
         val j = JSONObject(
             Rede.texto(
-                "https://pt.wikipedia.org/w/api.php?format=json&action=query&redirects=1&prop=extracts&exintro=1&explaintext=1&exlimit=3" +
-                    (if (peloTitulo) "&generator=prefixsearch&gpslimit=3&gpssearch=" else "&generator=search&gsrlimit=3&gsrsearch=") + Rede.cod(assunto)
+                "https://pt.wikipedia.org/w/api.php?format=json&action=query&redirects=1&prop=extracts%7Cpageprops&ppprop=disambiguation" +
+                    "&exintro=1&explaintext=1&exlimit=$quantos" +
+                    (if (peloTitulo) "&generator=prefixsearch&gpslimit=$quantos&gpssearch=" else "&generator=search&gsrlimit=$quantos&gsrsearch=") + Rede.cod(assunto)
             )
         )
         val p = j.optJSONObject("query")?.optJSONObject("pages") ?: return emptyList()
-        return p.keys().asSequence().map { p.getJSONObject(it) }.sortedBy { it.optInt("index") }
+        // "pageprops" marca as paginas que so listam os significados de uma palavra: "Maior pode referir-se a...".
+        return p.keys().asSequence().map { p.getJSONObject(it) }.filter { !it.has("pageprops") }.sortedBy { it.optInt("index") }
             .map { Artigo(it.optString("title"), it.optString("extract").replace(Regex("\\s+"), " ").trim()) }.filter { it.texto.length > 40 }.toList()
     }
 
@@ -45,10 +53,53 @@ object Saber {
     /** Resposta tirada da Wikipedia sem IA nenhuma, ou null se nenhum artigo combina com a pergunta. */
     fun wikipedia(pergunta: String): String? {
         val a = assunto(pergunta)
-        responder(a, artigos(a))?.let { return it }
+        if (incompleta(a)) return null
+        // "maior cidade do brasil": pelo titulo viria uma novela, "Cidadao Brasileiro".
+        if (RECORDE.matches(a)) return recorde(a)
+        responder(a, artigos(comAcentos(a, pergunta)))?.let { return it }
         // "populacao de fortaleza", "descobriu o brasil": procura o artigo do que vem depois.
         val resto = Regex("^\\S+ (?:(?:d[eoa]s?|n[oa]s?|o|a|os|as|em|ao) )?(.+)$").find(a)?.groupValues?.get(1) ?: return null
-        return responder(a, artigos(resto))
+        return responder(a, artigos(comAcentos(resto, pergunta)))
+    }
+
+    /** "qual e o maior", "qual e o maior do mundo": o nome da coisa nao foi ouvido. */
+    fun incompleta(pergunta: String) = Regex("(maior|menor|melhor|pior)( (d[oa]s?|n[oa]s?)( .*)?)?").matches(assunto(pergunta))
+
+    /** "maior rio do mundo", "montanha mais alta do brasil". */
+    private val RECORDE = Regex("(?:(maior|menor|melhor|pior) (?!de )(\\S+)|(\\S+) (mais \\S+))( .*)?")
+    private const val MUNDO = "mundo|terra|planeta"
+
+    private fun recorde(assunto: String): String? {
+        val (grau, coisa, nome, mais, resto) = RECORDE.matchEntire(assunto)!!.destructured
+        val alvo = if (grau.isEmpty()) "$nome $mais" else "$grau $coisa"
+        val onde = palavras(resto)
+        return recorde(alvo, onde, artigos("\"$alvo\" ${onde.joinToString(" ")}", false, 10))
+    }
+
+    /** A frase que diz "e o maior rio do mundo". Nao servem "o segundo maior", "um dos maiores", "nao e o maior" nem "foi considerado o maior". */
+    fun recorde(alvo: String, onde: List<String>, artigos: List<Artigo>): String? {
+        val lugar = onde.lastOrNull()?.let { if (it in MUNDO.split('|')) MUNDO else Regex.escape(it) }
+        val fim = if (lugar == null) "" else " (?=(?:d[eoa]s?|n[oa]s?|em|por|tanto) )(?:(?!e )\\S+ ){0,6}?(?:$lugar)"
+        val certa = Regex("(?<!nao |foi |era |sido )\\b(?:e|sendo|considerad[oa]) (?:considerad[oa] )?[oa] ${Regex.escape(alvo)}$fim\\b")
+        for (x in artigos) {
+            if (x.titulo.startsWith("Lista")) continue
+            for (f in frases(x.texto)) {
+                val s = Interprete.simples(f)
+                if (f.length > 220 || !certa.containsMatchIn(s) || !s.split(' ').containsAll(onde.dropLast(1))) continue
+                return if (palavras(x.titulo).any { it in s }) f else "${x.titulo}: $f"
+            }
+        }
+        return null
+    }
+
+    /** As frases do texto, sem parenteses, mesmo um dentro do outro: datas e pronuncias atrapalham na hora de falar. */
+    private fun frases(texto: String): List<String> {
+        var s = texto.replace(Regex("\\[[^\\]]*]"), "")
+        while (true) {
+            val n = s.replace(Regex("\\s*\\([^()]*\\)"), "")
+            if (n == s) return s.split(Regex("(?<=[.!?])\\s+(?=\\p{Lu})"))
+            s = n
+        }
     }
 
     private fun palavras(s: String) = Interprete.simples(s).split(' ').filter { it.isNotEmpty() && it !in VAZIAS }
@@ -64,8 +115,7 @@ object Saber {
         } ?: return null
         val titulo = palavras(artigo.titulo)
         val resto = pedidas.filter { p -> titulo.none { parecidas(it, p) } }
-        // Parenteses com datas e pronuncias atrapalham na hora de falar.
-        val frases = artigo.texto.replace(Regex("\\s*\\([^()]*\\)"), "").replace(Regex("\\[[^\\]]*]"), "").split(Regex("(?<=[.!?])\\s+(?=\\p{Lu})"))
+        val frases = frases(artigo.texto)
         val certa = if (resto.isEmpty()) null
         else frases.firstOrNull { f -> palavras(f).let { l -> resto.all { it in l } } } ?: frases.firstOrNull { f -> palavras(f).let { l -> resto.all { r -> l.any { parecidas(it, r) } } } }
         return (certa ?: frases.take(2).joinToString(" ")).trim().ifBlank { null }

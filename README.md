@@ -41,7 +41,7 @@ Comece sempre com "Safira" e fale tudo de uma vez.
 | Lista de compras | "adicione leite na lista de compras", "o que tem na lista de compras?" |
 | Telas e tema | "mostre as fotos", "volte para o relógio", "modo claro", "modo escuro" |
 | Outros | "quanto é vinte e cinco vezes quatro?", "quais são as notícias?", "conte uma piada", "abrir o YouTube", "trocar de voz" |
-| Perguntas | "quem foi Santos Dumont?" |
+| Perguntas | "quem foi Santos Dumont?", "onde fica Paris?", "qual é o maior rio do mundo?" |
 
 ## Instalar
 
